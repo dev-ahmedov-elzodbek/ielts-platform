@@ -10,7 +10,7 @@ interface AuthContextValue {
   role: Role;
   loading: boolean;
   configured: boolean;
-  signIn: (email: string, password: string) => Promise<{ error: string | null }>;
+  signIn: (email: string, password: string) => Promise<{ error: string | null; role: Role }>;
   signUp: (email: string, password: string, fullName: string) => Promise<{ error: string | null }>;
   signOut: () => Promise<void>;
 }
@@ -48,19 +48,28 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }, []);
 
   const signIn = async (email: string, password: string) => {
-    if (!configured) return { error: 'Supabase is not configured.' };
-    const { error } = await supabase.auth.signInWithPassword({ email, password });
-    return { error: error?.message ?? null };
+    if (!configured) return { error: 'Supabase sozlanmagan.', role: 'user' as Role };
+    try {
+      const { data, error } = await supabase.auth.signInWithPassword({ email, password });
+      const freshRole = deriveRole(data?.user ?? null);
+      return { error: error?.message ?? null, role: freshRole };
+    } catch {
+      return { error: 'Server bilan ulanib bo\'lmadi. Internet aloqangizni tekshiring.', role: 'user' as Role };
+    }
   };
 
   const signUp = async (email: string, password: string, fullName: string) => {
-    if (!configured) return { error: 'Supabase is not configured.' };
-    const { error } = await supabase.auth.signUp({
-      email,
-      password,
-      options: { data: { full_name: fullName, role: 'user' } },
-    });
-    return { error: error?.message ?? null };
+    if (!configured) return { error: 'Supabase sozlanmagan.' };
+    try {
+      const { error } = await supabase.auth.signUp({
+        email,
+        password,
+        options: { data: { full_name: fullName, role: 'user' } },
+      });
+      return { error: error?.message ?? null };
+    } catch {
+      return { error: 'Server bilan ulanib bo\'lmadi. Internet aloqangizni tekshiring.' };
+    }
   };
 
   const signOut = async () => {
